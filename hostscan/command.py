@@ -3,7 +3,8 @@ from __future__ import annotations
 import subprocess
 
 # The Debian package of each program hostscan runs.
-PACKAGES = {"nmap": "nmap", "ssh": "openssh-client", "sudo": "sudo"}
+PACKAGES = {"nmap": "nmap", "ssh": "openssh-client", "sudo": "sudo",
+            "testssl": "testssl.sh"}
 
 
 # A check could not be made. The message says why.

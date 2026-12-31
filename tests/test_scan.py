@@ -4,6 +4,7 @@ import hostscan.config
 import hostscan.ports
 import hostscan.scan
 import hostscan.target
+import hostscan.tls
 from hostscan.command import CheckError
 from hostscan.ports import Port
 from hostscan.target import Address, System
@@ -21,6 +22,7 @@ def scan(monkeypatch):
     monkeypatch.setattr(hostscan.target, "log_in", lambda host, address: System("trixie", ""))
     monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH])
     monkeypatch.setattr(hostscan.ports, "udp", lambda address: pytest.fail("needs --udp"))
+    monkeypatch.setattr(hostscan.tls, "check", lambda name, address, port: [])
     return hostscan.scan.Scan(hostscan.config.Host("mail.example.org"), with_udp=False)
 
 
@@ -62,6 +64,14 @@ def test_ports(scan, monkeypatch):
         ("PORT", "ipv4 tcp/22", "ssh: OpenSSH 10.0p2 Debian 7+deb13u4"),
         ("PORT", "ipv4 tcp/443", "TLS, http: nginx"),
         ("NOTE", "udp", "not scanned: that takes --udp")]
+
+
+def test_tls_is_checked_once_per_port(scan, monkeypatch):
+    smtp = Port("tcp", 25, "smtp", False, "Postfix smtpd")
+    monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH, smtp])
+    monkeypatch.setattr(hostscan.tls, "check", lambda name, address, port: [f"at {address.ip}"])
+    assert [line for line in _lines(scan) if line[0] == "CRYPTO"] == [
+        ("CRYPTO", "tcp/25", "at 192.0.2.1")]
 
 
 # Such as that of a machine that fail2ban has banned, to which all is closed.

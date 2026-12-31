@@ -3,9 +3,13 @@ from __future__ import annotations
 from typing import NamedTuple
 
 # The kinds of lines in a report.
+CRYPTO = "CRYPTO"           # weak or obsolete cryptography
 ERROR = "ERROR"             # a check that could not be made
 NOTE = "NOTE"               # good to know
 PORT = "PORT"               # an open port, and what listens there
+
+# Those that call for action.
+PROBLEMS = {CRYPTO}
 
 _MAX_TEXT = 500
 

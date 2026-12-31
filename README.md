@@ -19,19 +19,23 @@ It prints one line for each thing it has to say: what kind it is, the server,
 what on the server it is about, and the text.
 
 - `PORT`: an open port, and what listens there.
+- `CRYPTO`: weak or obsolete cryptography, with the severity that `testssl.sh`
+  gives it.
 - `NOTE`: good to know.
 - `ERROR`: a check that could not be made. The report is incomplete.
 
-The exit code is 0, or 2 if there is an `ERROR`.
+The exit code is 2 if there is an `ERROR`, else 1 if there is a problem (any kind
+but `PORT` and `NOTE`), else 0.
 
 It looks at all TCP ports. If the server's firewall drops what it does not want,
-as it should, that takes a while.
+as it should, that takes a while. The TLS checks take about a minute for each
+port that offers TLS.
 
 ## Installation
 
 On the machine you scan from:
 
-    sudo apt install nmap openssh-client
+    sudo apt install nmap openssh-client socat testssl.sh
 
 Do not scan a server from its own network: what its router or firewall keeps out
 would look open.

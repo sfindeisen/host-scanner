@@ -4,8 +4,9 @@ import logging
 
 import hostscan.ports
 import hostscan.target
+import hostscan.tls
 from hostscan.command import CheckError
-from hostscan.report import ERROR, NOTE, PORT, Line
+from hostscan.report import CRYPTO, ERROR, NOTE, PORT, Line
 
 
 # Scans one host, gathering the lines of its report. UDP ports are looked at only
@@ -34,10 +35,17 @@ class Scan:
         if not systems:
             self.add(ERROR, "host", "not scanned: could not make sure that this is your machine")
             return self.lines
+        # Each port, with an address it is open at: what listens there is the same at
+        # the others, so it is checked only once.
+        ports = {}
         for address in systems:
-            self.scan_ports(address)
+            for port in self.scan_ports(address):
+                ports.setdefault(port, address)
         if not self.with_udp:
             self.add(NOTE, "udp", "not scanned: that takes --udp")
+        for port, address in ports.items():
+            if hostscan.tls.is_expected(port):
+                self.check_tls(address, port)
         return self.lines
 
     # The addresses that have proven to be the host's, each with its System.
@@ -71,3 +79,8 @@ class Scan:
             what = f"TLS, {port.service}" if port.is_tls else port.service
             self.add(PORT, f"{address.family} {port}", f"{what}: {port.product or 'unknown'}")
         return ports
+
+    def check_tls(self, address, port):
+        for text in self.attempt(str(port), "TLS", hostscan.tls.check, self.host.name, address,
+                                 port) or []:
+            self.add(CRYPTO, str(port), text)

@@ -8,7 +8,7 @@ import sys
 
 import hostscan.config
 import hostscan.scan
-from hostscan.report import ERROR
+from hostscan.report import ERROR, PROBLEMS
 
 
 def _build_parser():
@@ -60,6 +60,9 @@ def main(argv=None):
     return _exit_code(lines)
 
 
-# 2 if some check could not be made, else 0.
+# 2 if some check could not be made, 1 if there is a problem, else 0.
 def _exit_code(lines):
-    return 2 if any(line.kind == ERROR for line in lines) else 0
+    kinds = {line.kind for line in lines}
+    if ERROR in kinds:
+        return 2
+    return 1 if kinds & PROBLEMS else 0
