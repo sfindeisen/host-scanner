@@ -5,12 +5,13 @@ from typing import NamedTuple
 # The kinds of lines in a report.
 CRYPTO = "CRYPTO"           # weak or obsolete cryptography
 ERROR = "ERROR"             # a check that could not be made
+MAIL = "MAIL"               # a mail server or mail domain that others can abuse
 NOTE = "NOTE"               # good to know
 PORT = "PORT"               # an open port, and what listens there
 VULN = "VULN"               # a known vulnerability that an update fixes
 
 # Those that call for action.
-PROBLEMS = {CRYPTO, VULN}
+PROBLEMS = {CRYPTO, MAIL, VULN}
 
 _MAX_TEXT = 500
 

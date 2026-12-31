@@ -22,6 +22,8 @@ what on the server it is about, and the text.
 - `VULN`: packages with known vulnerabilities that an update fixes.
 - `CRYPTO`: weak or obsolete cryptography, with the severity that `testssl.sh`
   or `ssh-audit` gives it.
+- `MAIL`: a mail server or mail domain that others can abuse: an open relay,
+  passwords taken without TLS, or missing or weak SPF, DMARC and DKIM records.
 - `NOTE`: good to know.
 - `ERROR`: a check that could not be made. The report is incomplete.
 
@@ -36,7 +38,8 @@ port that offers TLS.
 
 On the machine you scan from:
 
-    sudo apt install debsecan nmap openssh-client socat ssh-audit testssl.sh
+    sudo apt install debsecan nmap openssh-client python3-dnspython socat \
+        ssh-audit testssl.sh
 
 Do not scan a server from its own network: what its router or firewall keeps out
 would look open.
@@ -47,6 +50,11 @@ software that did not come from Debian, such as what `pip` installed, and has no
 data any more for releases that Debian no longer supports, such as Debian 11:
 that is an `ERROR`.
 An updated package may still need its service restarted.
+
+To find out whether a mail server is an open relay, hostscan asks it to take mail
+for `hostscan@example.com`, but never sends the mail itself. Some internet
+providers block connections to port 25. Then this cannot be checked from there,
+and a `NOTE` says so, if the config file gives the server `mail_domains`.
 
 ### On each server
 

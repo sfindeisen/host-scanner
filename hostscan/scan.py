@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import logging
 
+import hostscan.domains
+import hostscan.mail
 import hostscan.packages
 import hostscan.ports
 import hostscan.ssh
 import hostscan.target
 import hostscan.tls
 from hostscan.command import CheckError
-from hostscan.report import CRYPTO, ERROR, NOTE, PORT, VULN, Line
+from hostscan.report import CRYPTO, ERROR, MAIL, NOTE, PORT, VULN, Line
 
 
 # Scans one host, gathering the lines of its report. UDP ports are looked at only
@@ -49,6 +51,13 @@ class Scan:
         for port, address in ports.items():
             if hostscan.tls.is_expected(port):
                 self.check_tls(address, port)
+            if hostscan.mail.is_mail(port):
+                self.check_mail(address, port)
+        if self.host.mail_domains and 25 not in [port.number for port in ports]:
+            self.add(NOTE, "tcp/25", "not checked: closed from here, though this server handles "
+                                     "mail; your internet provider may block it")
+        for domain in self.host.mail_domains:
+            self.check_domain(domain)
         # Last, because it connects many times without a login, for which fail2ban
         # may well ban this machine.
         self.log_in_again(systems)
@@ -111,6 +120,22 @@ class Scan:
         for text in self.attempt(str(port), "TLS", hostscan.tls.check, self.host.name, address,
                                  port) or []:
             self.add(CRYPTO, str(port), text)
+
+    def check_mail(self, address, port):
+        (problems, notes) = self.attempt(str(port), "mail service", hostscan.mail.check,
+                                         self.host.name, address, port) or ([], [])
+        for text in problems:
+            self.add(MAIL, str(port), text)
+        for text in notes:
+            self.add(NOTE, str(port), text)
+
+    def check_domain(self, domain):
+        selectors = self.host.dkim_selectors
+        for text in self.attempt(domain, "mail domain", hostscan.domains.check, domain,
+                                 selectors) or []:
+            self.add(MAIL, domain, text)
+        if not selectors:
+            self.add(NOTE, domain, "DKIM not checked: that takes dkim_selectors in the config file")
 
     def check_ssh(self, address, port):
         for text in self.attempt(str(port), "SSH algorithms", hostscan.ssh.check, address,

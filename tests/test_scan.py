@@ -1,6 +1,8 @@
 import pytest
 
 import hostscan.config
+import hostscan.domains
+import hostscan.mail
 import hostscan.packages
 import hostscan.ports
 import hostscan.scan
@@ -116,3 +118,25 @@ def test_a_ban_during_the_scan_is_noticed(scan, monkeypatch):
     texts = [line.text for line in scan.run() if line.kind == "ERROR"]
     assert texts[0] == "second login: Connection refused"
     assert "do not rely on this report" in texts[1]
+
+
+def test_mail(scan, monkeypatch):
+    smtp = Port("tcp", 25, "smtp", False, "Postfix smtpd")
+    monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH, smtp])
+    monkeypatch.setattr(hostscan.mail, "check", lambda name, address, port: (["open"], ["hello"]))
+    monkeypatch.setattr(hostscan.domains, "check", lambda domain, selectors: ["no SPF record"])
+    scan.host = scan.host._replace(mail_domains=("example.org",))
+    lines = _lines(scan)
+    assert [line for line in lines if line[0] == "MAIL"] == [
+        ("MAIL", "tcp/25", "open"), ("MAIL", "example.org", "no SPF record")]
+    assert ("NOTE", "tcp/25", "hello") in lines
+    assert any(line[:2] == ("NOTE", "example.org") and "DKIM not checked" in line[2]
+               for line in lines)
+
+
+def test_port_25_is_blocked(scan, monkeypatch):
+    monkeypatch.setattr(hostscan.domains, "check", lambda domain, selectors: [])
+    scan.host = scan.host._replace(mail_domains=("example.org",))
+    assert [text for kind, where, text in _lines(scan) if where == "tcp/25"] == [
+        "not checked: closed from here, though this server handles mail; your internet "
+        "provider may block it"]
