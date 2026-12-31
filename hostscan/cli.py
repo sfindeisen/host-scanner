@@ -7,6 +7,8 @@ import os.path
 import sys
 
 import hostscan.config
+import hostscan.scan
+from hostscan.report import ERROR
 
 
 def _build_parser():
@@ -47,6 +49,15 @@ def main(argv=None):
     except (OSError, ValueError) as e:
         logging.error("%s", e)
         return 2
+    lines = []
     for host in hosts:
-        logging.info("%s: nothing to check yet", host.name)
-    return 0
+        report = hostscan.scan.Scan(host).run()
+        for line in report:
+            print(line, flush=True)
+        lines += report
+    return _exit_code(lines)
+
+
+# 2 if some check could not be made, else 0.
+def _exit_code(lines):
+    return 2 if any(line.kind == ERROR for line in lines) else 0

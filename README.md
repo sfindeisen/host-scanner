@@ -3,7 +3,60 @@
 hostscan looks at your own Debian servers from the outside, the way an attacker
 would, and reports what listens there and what is wrong with it.
 
-Scan only machines that are yours.
+Scan only machines that are yours. hostscan makes sure of that: before it scans
+an address, it logs in there over SSH, and `ssh` compares the server's host key
+with the one in your `known_hosts`. If the name points to another machine, say
+because the DNS record is out of date, that machine gets no more than this one
+connection.
+
+## Usage
+
+    python3 -m hostscan                       # all servers in the config file
+    python3 -m hostscan mail.example.org      # only this one
+
+It prints one line for each thing it has to say: what kind it is, the server,
+what on the server it is about, and the text.
+
+- `NOTE`: good to know.
+- `ERROR`: a check that could not be made. The report is incomplete.
+
+The exit code is 0, or 2 if there is an `ERROR`.
+
+## Installation
+
+On the machine you scan from:
+
+    sudo apt install openssh-client
+
+Do not scan a server from its own network: what its router or firewall keeps out
+would look open.
+
+### On each server
+
+hostscan logs in to read two files: `/etc/os-release` and `/var/lib/dpkg/status`,
+which lists the installed packages. Any account on the server may read them, and
+nobody without one can. Give hostscan an account and a key of its own that can do
+nothing else:
+
+    # on your machine
+    ssh-keygen -t ed25519 -f ~/.ssh/hostscan
+
+    # on the server, as root
+    adduser --disabled-password --gecos "" hostscan
+    install -d -m 700 -o hostscan -g hostscan ~hostscan/.ssh
+    editor ~hostscan/.ssh/authorized_keys
+
+with this one line, which ends in the contents of `~/.ssh/hostscan.pub`:
+
+    restrict,command="cat /etc/os-release /var/lib/dpkg/status" ssh-ed25519 AAAA...
+
+Then log in once by hand, and compare the fingerprint that `ssh` shows with the
+server's own (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`):
+
+    ssh -p 339 -i ~/.ssh/hostscan hostscan@mail.example.org
+
+If a cron job is to run hostscan, the key must not have a passphrase. That is
+what the restrictions are for.
 
 ## Configuration
 
