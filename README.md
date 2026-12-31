@@ -14,6 +14,7 @@ connection.
     python3 -m hostscan                       # all servers in the config file
     python3 -m hostscan mail.example.org      # only this one
     python3 -m hostscan --udp                 # UDP ports, too; asks for sudo's password
+    python3 -m hostscan --changes             # only what has changed, see below
 
 It prints one line for each thing it has to say: what kind it is, the server,
 what on the server it is about, and the text.
@@ -33,6 +34,17 @@ but `PORT` and `NOTE`), else 0.
 It looks at all TCP ports. If the server's firewall drops what it does not want,
 as it should, that takes a while. The TLS checks take about a minute for each
 port that offers TLS.
+
+### Every day
+
+With `--changes`, hostscan compares its report with the one it saved the last time
+with `--changes`, and prints only what is `NEW` and what is `GONE`, and any
+`ERROR`. If there is nothing to say, it prints nothing, so cron sends you a mail
+only if something has changed:
+
+    30 4 * * *  cd ~/host-scanner && python3 -m hostscan --changes
+
+The reports are in `~/.local/state/hostscan`, for your eyes only.
 
 ## Installation
 

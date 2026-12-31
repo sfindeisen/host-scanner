@@ -1,7 +1,8 @@
 import pytest
 
 import hostscan.cli as cli
-from hostscan.report import CRYPTO, ERROR, NOTE, Line
+import hostscan.scan
+from hostscan.report import CRYPTO, ERROR, NOTE, PORT, Line
 
 
 @pytest.fixture
@@ -29,3 +30,16 @@ def test_no_config_file(tmp_path):
     ([], 0), ([NOTE], 0), ([NOTE, CRYPTO], 1), ([ERROR, CRYPTO], 2)])
 def test_exit_code(kinds, code):
     assert cli._exit_code([Line(kind, "a.example.org", "", "") for kind in kinds]) == code
+
+
+def test_no_news_is_no_output(config, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(hostscan.scan.Scan, "run", lambda scan: [
+        Line(PORT, scan.host.name, "ipv4 tcp/22", "ssh")])
+    args = ["--config", config, "--changes"]
+    assert cli.main(args) == 0
+    assert [line.split()[:3] for line in capsys.readouterr().out.splitlines()] == [
+        ["NEW", "PORT", "a.example.org"], ["NEW", "PORT", "b.example.org"]]
+    assert cli.main(args) == 0
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", "")

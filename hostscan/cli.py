@@ -7,6 +7,7 @@ import os.path
 import sys
 
 import hostscan.config
+import hostscan.history
 import hostscan.scan
 from hostscan.report import ERROR, PROBLEMS
 
@@ -23,12 +24,17 @@ def _build_parser():
                         help="the config file (default: %(default)s)")
     parser.add_argument("--udp", action="store_true",
                         help="also look at the 100 most common UDP ports (needs sudo)")
+    parser.add_argument("--changes", action="store_true",
+                        help="print only what has changed since the last time with --changes")
     return parser
 
 
 def _default_config():
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(base, "hostscan", "hostscan.conf")
+    return os.path.join(_directory("XDG_CONFIG_HOME", "~/.config"), "hostscan.conf")
+
+
+def _directory(variable, default):
+    return os.path.join(os.environ.get(variable) or os.path.expanduser(default), "hostscan")
 
 
 # The hosts to scan: those of NAMES that are in the config file PATH, or all of
@@ -45,7 +51,9 @@ def _hosts(path, names):
 # exit code.
 def main(argv=None):
     args = _build_parser().parse_args(argv)
-    logging.basicConfig(stream=sys.stderr, format="hostscan: %(message)s", level=logging.INFO)
+    # With --changes, no news is no output, so that cron sends no mail.
+    logging.basicConfig(stream=sys.stderr, format="hostscan: %(message)s",
+                        level=logging.WARNING if args.changes else logging.INFO)
     try:
         hosts = _hosts(args.config, args.host)
     except (OSError, ValueError) as e:
@@ -54,9 +62,12 @@ def main(argv=None):
     lines = []
     for host in hosts:
         report = hostscan.scan.Scan(host, args.udp).run()
+        lines += report
+        if args.changes:
+            report = hostscan.history.changes(_directory("XDG_STATE_HOME", "~/.local/state"),
+                                              host.name, report)
         for line in report:
             print(line, flush=True)
-        lines += report
     return _exit_code(lines)
 
 
