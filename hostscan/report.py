@@ -5,6 +5,7 @@ from typing import NamedTuple
 # The kinds of lines in a report.
 ERROR = "ERROR"             # a check that could not be made
 NOTE = "NOTE"               # good to know
+PORT = "PORT"               # an open port, and what listens there
 
 _MAX_TEXT = 500
 

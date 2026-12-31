@@ -2,15 +2,18 @@ from __future__ import annotations
 
 import logging
 
+import hostscan.ports
 import hostscan.target
 from hostscan.command import CheckError
-from hostscan.report import ERROR, NOTE, Line
+from hostscan.report import ERROR, NOTE, PORT, Line
 
 
-# Scans one host, gathering the lines of its report.
+# Scans one host, gathering the lines of its report. UDP ports are looked at only
+# if WITH_UDP.
 class Scan:
-    def __init__(self, host):
+    def __init__(self, host, with_udp):
         self.host = host
+        self.with_udp = with_udp
         self.lines = []
 
     def add(self, kind, where, text):
@@ -30,6 +33,11 @@ class Scan:
         systems = self.log_in()
         if not systems:
             self.add(ERROR, "host", "not scanned: could not make sure that this is your machine")
+            return self.lines
+        for address in systems:
+            self.scan_ports(address)
+        if not self.with_udp:
+            self.add(NOTE, "udp", "not scanned: that takes --udp")
         return self.lines
 
     # The addresses that have proven to be the host's, each with its System.
@@ -46,3 +54,20 @@ class Scan:
             if system is not None:
                 systems[address] = system
         return systems
+
+    # The open ports at ADDRESS.
+    def scan_ports(self, address):
+        ports = self.attempt(address.family, "TCP port scan", hostscan.ports.tcp, address)
+        if ports is None:
+            return []
+        if self.host.ssh_port not in [port.number for port in ports]:
+            self.add(ERROR, address.family,
+                     f"TCP port scan: missed port {self.host.ssh_port}, where sshd listens; "
+                     "the server or a firewall may have blocked this machine")
+        if self.with_udp:
+            ports += self.attempt(address.family, "UDP port scan", hostscan.ports.udp,
+                                  address) or []
+        for port in ports:
+            what = f"TLS, {port.service}" if port.is_tls else port.service
+            self.add(PORT, f"{address.family} {port}", f"{what}: {port.product or 'unknown'}")
+        return ports

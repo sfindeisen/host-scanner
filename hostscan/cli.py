@@ -21,6 +21,8 @@ def _build_parser():
                         help="scan only these hosts of the config file (default: all)")
     parser.add_argument("--config", metavar="FILE", default=_default_config(),
                         help="the config file (default: %(default)s)")
+    parser.add_argument("--udp", action="store_true",
+                        help="also look at the 100 most common UDP ports (needs sudo)")
     return parser
 
 
@@ -51,7 +53,7 @@ def main(argv=None):
         return 2
     lines = []
     for host in hosts:
-        report = hostscan.scan.Scan(host).run()
+        report = hostscan.scan.Scan(host, args.udp).run()
         for line in report:
             print(line, flush=True)
         lines += report

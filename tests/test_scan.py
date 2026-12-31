@@ -1,13 +1,16 @@
 import pytest
 
 import hostscan.config
+import hostscan.ports
 import hostscan.scan
 import hostscan.target
 from hostscan.command import CheckError
+from hostscan.ports import Port
 from hostscan.target import Address, System
 
 V4 = Address("ipv4", "192.0.2.1")
 V6 = Address("ipv6", "2001:db8::1")
+SSH = Port("tcp", 22, "ssh", False, "OpenSSH 10.0p2 Debian 7+deb13u4")
 
 
 # A scan of a host that lets us in.
@@ -16,7 +19,9 @@ def scan(monkeypatch):
     monkeypatch.setattr(hostscan.target, "addresses", lambda name: [V4, V6])
     monkeypatch.setattr(hostscan.target, "is_routable", lambda address: True)
     monkeypatch.setattr(hostscan.target, "log_in", lambda host, address: System("trixie", ""))
-    return hostscan.scan.Scan(hostscan.config.Host("mail.example.org"))
+    monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH])
+    monkeypatch.setattr(hostscan.ports, "udp", lambda address: pytest.fail("needs --udp"))
+    return hostscan.scan.Scan(hostscan.config.Host("mail.example.org"), with_udp=False)
 
 
 def _lines(scan):
@@ -47,3 +52,22 @@ def test_no_route(scan, monkeypatch):
     monkeypatch.setattr(hostscan.target, "is_routable", lambda address: address == V4)
     assert list(scan.log_in()) == [V4]
     assert [line.kind for line in scan.lines] == ["NOTE"]
+
+
+def test_ports(scan, monkeypatch):
+    https = Port("tcp", 443, "http", True, "nginx")
+    monkeypatch.setattr(hostscan.target, "addresses", lambda name: [V4])
+    monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH, https])
+    assert _lines(scan) == [
+        ("PORT", "ipv4 tcp/22", "ssh: OpenSSH 10.0p2 Debian 7+deb13u4"),
+        ("PORT", "ipv4 tcp/443", "TLS, http: nginx"),
+        ("NOTE", "udp", "not scanned: that takes --udp")]
+
+
+# Such as that of a machine that fail2ban has banned, to which all is closed.
+@pytest.mark.parametrize("found", [[], [Port("tcp", 80, "http", False, "nginx")]])
+def test_a_port_scan_that_misses_sshd_is_incomplete(scan, monkeypatch, found):
+    monkeypatch.setattr(hostscan.ports, "tcp", lambda address: list(found))
+    scan.scan_ports(V4)
+    assert [line.kind for line in scan.lines] == ["ERROR"] + ["PORT"] * len(found)
+    assert "missed port 22" in scan.lines[0].text

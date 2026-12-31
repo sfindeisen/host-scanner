@@ -13,20 +13,25 @@ connection.
 
     python3 -m hostscan                       # all servers in the config file
     python3 -m hostscan mail.example.org      # only this one
+    python3 -m hostscan --udp                 # UDP ports, too; asks for sudo's password
 
 It prints one line for each thing it has to say: what kind it is, the server,
 what on the server it is about, and the text.
 
+- `PORT`: an open port, and what listens there.
 - `NOTE`: good to know.
 - `ERROR`: a check that could not be made. The report is incomplete.
 
 The exit code is 0, or 2 if there is an `ERROR`.
 
+It looks at all TCP ports. If the server's firewall drops what it does not want,
+as it should, that takes a while.
+
 ## Installation
 
 On the machine you scan from:
 
-    sudo apt install openssh-client
+    sudo apt install nmap openssh-client
 
 Do not scan a server from its own network: what its router or firewall keeps out
 would look open.
