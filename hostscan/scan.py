@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import logging
 
+import hostscan.packages
 import hostscan.ports
 import hostscan.target
 import hostscan.tls
 from hostscan.command import CheckError
-from hostscan.report import CRYPTO, ERROR, NOTE, PORT, Line
+from hostscan.report import CRYPTO, ERROR, NOTE, PORT, VULN, Line
 
 
 # Scans one host, gathering the lines of its report. UDP ports are looked at only
@@ -35,6 +36,7 @@ class Scan:
         if not systems:
             self.add(ERROR, "host", "not scanned: could not make sure that this is your machine")
             return self.lines
+        self.check_packages(next(iter(systems.values())))
         # Each port, with an address it is open at: what listens there is the same at
         # the others, so it is checked only once.
         ports = {}
@@ -62,6 +64,16 @@ class Scan:
             if system is not None:
                 systems[address] = system
         return systems
+
+    def check_packages(self, system):
+        result = self.attempt("packages", "known vulnerabilities", hostscan.packages.check, system)
+        if result is None:
+            return
+        (updates, unfixed) = result
+        for text in updates:
+            self.add(VULN, "packages", text)
+        self.add(NOTE, "packages",
+                 f"{unfixed} known vulnerabilities have no fix yet in {system.codename}")
 
     # The open ports at ADDRESS.
     def scan_ports(self, address):

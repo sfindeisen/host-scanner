@@ -19,6 +19,7 @@ It prints one line for each thing it has to say: what kind it is, the server,
 what on the server it is about, and the text.
 
 - `PORT`: an open port, and what listens there.
+- `VULN`: packages with known vulnerabilities that an update fixes.
 - `CRYPTO`: weak or obsolete cryptography, with the severity that `testssl.sh`
   gives it.
 - `NOTE`: good to know.
@@ -35,10 +36,17 @@ port that offers TLS.
 
 On the machine you scan from:
 
-    sudo apt install nmap openssh-client socat testssl.sh
+    sudo apt install debsecan nmap openssh-client socat testssl.sh
 
 Do not scan a server from its own network: what its router or firewall keeps out
 would look open.
+
+`debsecan` downloads the data of Debian's security team to this machine, and
+compares it here with the server's list of packages. It says nothing about
+software that did not come from Debian, such as what `pip` installed, and has no
+data any more for releases that Debian no longer supports, such as Debian 11:
+that is an `ERROR`.
+An updated package may still need its service restarted.
 
 ### On each server
 

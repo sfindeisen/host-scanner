@@ -1,6 +1,7 @@
 import pytest
 
 import hostscan.config
+import hostscan.packages
 import hostscan.ports
 import hostscan.scan
 import hostscan.target
@@ -20,6 +21,7 @@ def scan(monkeypatch):
     monkeypatch.setattr(hostscan.target, "addresses", lambda name: [V4, V6])
     monkeypatch.setattr(hostscan.target, "is_routable", lambda address: True)
     monkeypatch.setattr(hostscan.target, "log_in", lambda host, address: System("trixie", ""))
+    monkeypatch.setattr(hostscan.packages, "check", lambda system: ([], 3))
     monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH])
     monkeypatch.setattr(hostscan.ports, "udp", lambda address: pytest.fail("needs --udp"))
     monkeypatch.setattr(hostscan.tls, "check", lambda name, address, port: [])
@@ -61,6 +63,7 @@ def test_ports(scan, monkeypatch):
     monkeypatch.setattr(hostscan.target, "addresses", lambda name: [V4])
     monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH, https])
     assert _lines(scan) == [
+        ("NOTE", "packages", "3 known vulnerabilities have no fix yet in trixie"),
         ("PORT", "ipv4 tcp/22", "ssh: OpenSSH 10.0p2 Debian 7+deb13u4"),
         ("PORT", "ipv4 tcp/443", "TLS, http: nginx"),
         ("NOTE", "udp", "not scanned: that takes --udp")]
@@ -81,3 +84,9 @@ def test_a_port_scan_that_misses_sshd_is_incomplete(scan, monkeypatch, found):
     scan.scan_ports(V4)
     assert [line.kind for line in scan.lines] == ["ERROR"] + ["PORT"] * len(found)
     assert "missed port 22" in scan.lines[0].text
+
+
+def test_packages(scan, monkeypatch):
+    monkeypatch.setattr(hostscan.packages, "check", lambda system: (["update a: CVE-2026-1"], 0))
+    scan.check_packages(System("trixie", ""))
+    assert [line.kind for line in scan.lines] == ["VULN", "NOTE"]

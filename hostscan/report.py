@@ -7,9 +7,10 @@ CRYPTO = "CRYPTO"           # weak or obsolete cryptography
 ERROR = "ERROR"             # a check that could not be made
 NOTE = "NOTE"               # good to know
 PORT = "PORT"               # an open port, and what listens there
+VULN = "VULN"               # a known vulnerability that an update fixes
 
 # Those that call for action.
-PROBLEMS = {CRYPTO}
+PROBLEMS = {CRYPTO, VULN}
 
 _MAX_TEXT = 500
 
