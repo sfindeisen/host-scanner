@@ -4,6 +4,7 @@ import hostscan.config
 import hostscan.packages
 import hostscan.ports
 import hostscan.scan
+import hostscan.ssh
 import hostscan.target
 import hostscan.tls
 from hostscan.command import CheckError
@@ -25,6 +26,7 @@ def scan(monkeypatch):
     monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH])
     monkeypatch.setattr(hostscan.ports, "udp", lambda address: pytest.fail("needs --udp"))
     monkeypatch.setattr(hostscan.tls, "check", lambda name, address, port: [])
+    monkeypatch.setattr(hostscan.ssh, "check", lambda address, port: [])
     return hostscan.scan.Scan(hostscan.config.Host("mail.example.org"), with_udp=False)
 
 
@@ -90,3 +92,27 @@ def test_packages(scan, monkeypatch):
     monkeypatch.setattr(hostscan.packages, "check", lambda system: (["update a: CVE-2026-1"], 0))
     scan.check_packages(System("trixie", ""))
     assert [line.kind for line in scan.lines] == ["VULN", "NOTE"]
+
+
+def test_ssh_is_checked_last(scan, monkeypatch):
+    smtp = Port("tcp", 25, "smtp", False, "Postfix smtpd")
+    monkeypatch.setattr(hostscan.ports, "tcp", lambda address: [SSH, smtp])
+    monkeypatch.setattr(hostscan.tls, "check", lambda name, address, port: ["LOW: TLS1"])
+    monkeypatch.setattr(hostscan.ssh, "check", lambda address, port: ["fail: mac hmac-sha1"])
+    assert [line[1:] for line in _lines(scan) if line[0] == "CRYPTO"] == [
+        ("tcp/25", "LOW: TLS1"), ("tcp/22", "fail: mac hmac-sha1")]
+
+
+def test_a_ban_during_the_scan_is_noticed(scan, monkeypatch):
+    def log_in(host, address):
+        logins.append(address)
+        if len(logins) > 1:
+            raise CheckError("Connection refused")
+        return System("trixie", "")
+
+    logins = []
+    monkeypatch.setattr(hostscan.target, "addresses", lambda name: [V4])
+    monkeypatch.setattr(hostscan.target, "log_in", log_in)
+    texts = [line.text for line in scan.run() if line.kind == "ERROR"]
+    assert texts[0] == "second login: Connection refused"
+    assert "do not rely on this report" in texts[1]

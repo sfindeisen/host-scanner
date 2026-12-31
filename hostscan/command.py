@@ -4,7 +4,7 @@ import subprocess
 
 # The Debian package of each program hostscan runs.
 PACKAGES = {"debsecan": "debsecan", "nmap": "nmap", "ssh": "openssh-client",
-            "sudo": "sudo", "testssl": "testssl.sh"}
+            "ssh-audit": "ssh-audit", "sudo": "sudo", "testssl": "testssl.sh"}
 
 
 # A check could not be made. The message says why.

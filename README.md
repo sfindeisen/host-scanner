@@ -21,7 +21,7 @@ what on the server it is about, and the text.
 - `PORT`: an open port, and what listens there.
 - `VULN`: packages with known vulnerabilities that an update fixes.
 - `CRYPTO`: weak or obsolete cryptography, with the severity that `testssl.sh`
-  gives it.
+  or `ssh-audit` gives it.
 - `NOTE`: good to know.
 - `ERROR`: a check that could not be made. The report is incomplete.
 
@@ -36,7 +36,7 @@ port that offers TLS.
 
 On the machine you scan from:
 
-    sudo apt install debsecan nmap openssh-client socat testssl.sh
+    sudo apt install debsecan nmap openssh-client socat ssh-audit testssl.sh
 
 Do not scan a server from its own network: what its router or firewall keeps out
 would look open.
@@ -71,6 +71,16 @@ Then log in once by hand, and compare the fingerprint that `ssh` shows with the
 server's own (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`):
 
     ssh -p 339 -i ~/.ssh/hostscan hostscan@mail.example.org
+
+If the server runs fail2ban, exempt your address. `ssh-audit` connects many times
+without a login, and that can get you banned, also from logging in yourself. For
+example, in `/etc/fail2ban/jail.d/60-hostscan.local`:
+
+    [DEFAULT]
+    ignoreip = 127.0.0.1/8 ::1 203.0.113.7
+
+hostscan notices most bans: it logs in again when it is done with all but
+`ssh-audit`, which comes last, and reports an `ERROR` if that fails.
 
 If a cron job is to run hostscan, the key must not have a passphrase. That is
 what the restrictions are for.

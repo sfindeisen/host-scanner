@@ -4,6 +4,7 @@ import logging
 
 import hostscan.packages
 import hostscan.ports
+import hostscan.ssh
 import hostscan.target
 import hostscan.tls
 from hostscan.command import CheckError
@@ -48,6 +49,12 @@ class Scan:
         for port, address in ports.items():
             if hostscan.tls.is_expected(port):
                 self.check_tls(address, port)
+        # Last, because it connects many times without a login, for which fail2ban
+        # may well ban this machine.
+        self.log_in_again(systems)
+        for port, address in ports.items():
+            if port.protocol == "tcp" and port.service == "ssh":
+                self.check_ssh(address, port)
         return self.lines
 
     # The addresses that have proven to be the host's, each with its System.
@@ -64,6 +71,14 @@ class Scan:
             if system is not None:
                 systems[address] = system
         return systems
+
+    # Makes sure that nothing has blocked this machine while it scanned SYSTEMS.
+    def log_in_again(self, systems):
+        for address in systems:
+            if self.attempt(address.family, "second login", hostscan.target.log_in, self.host,
+                            address) is None:
+                self.add(ERROR, address.family, "the server or a firewall may have blocked this "
+                                                "machine; do not rely on this report")
 
     def check_packages(self, system):
         result = self.attempt("packages", "known vulnerabilities", hostscan.packages.check, system)
@@ -94,5 +109,10 @@ class Scan:
 
     def check_tls(self, address, port):
         for text in self.attempt(str(port), "TLS", hostscan.tls.check, self.host.name, address,
+                                 port) or []:
+            self.add(CRYPTO, str(port), text)
+
+    def check_ssh(self, address, port):
+        for text in self.attempt(str(port), "SSH algorithms", hostscan.ssh.check, address,
                                  port) or []:
             self.add(CRYPTO, str(port), text)
